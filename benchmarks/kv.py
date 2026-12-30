@@ -28,7 +28,7 @@ def metrics(rows):
                 reuse_pct=100 * cached / prompt if complete and prompt else None)
 
 
-def report(events):
+def report(events, dispatch=None):
     arms = defaultdict(list)
     seen = set()
     for row in events:
@@ -52,6 +52,25 @@ def report(events):
         result[arm] = {'all': metrics(rows), 'work': totals}
         for stage in STAGES:
             result[arm][stage] = metrics([r for r in rows if r['stage'] == stage])
+    if dispatch is not None:
+        sent = {}
+        for r in dispatch:
+            if not r['uid'] or r['uid'] in sent or r['stage'] not in STAGES:
+                raise ValueError('invalid dispatch')
+            sent[r['uid']] = (r['arm'], r['n'], r['stage'])
+        for arm, rows in arms.items():
+            for r in rows:
+                if sent.pop(r['uid'], None) != (arm, r['n'], r['stage']):
+                    raise ValueError('event does not match dispatch')
+            for key, group in result[arm].items():
+                missing = sum(a == arm and (key in ('all', stage) or
+                              (key == 'work' and stage != 'quiz'))
+                              for a, _, stage in sent.values())
+                group['missing_responses'] = missing
+                if missing and key == 'work':
+                    group['fresh_per_round'] = None
+        if any(a not in arms for a, _, _ in sent.values()):
+            raise ValueError('arm without responses')
     return result
 
 
@@ -59,5 +78,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('events', type=Path)
     args = parser.parse_args()
+    path = args.events.with_name('dispatch.jsonl')
+    dispatch = map(json.loads, path.read_text().splitlines()) if path.exists() else None
     with args.events.open(encoding='utf-8') as stream:
-        print(json.dumps(report(map(json.loads, stream)), indent=2))
+        print(json.dumps(report(map(json.loads, stream), dispatch), indent=2))

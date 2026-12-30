@@ -2,7 +2,7 @@
 
 ## KV и стоимость префилла
 
-`python3 -m benchmarks.kv /path/to/events.jsonl` — локальный JSON-отчёт. Одна строка на вызов: `uid` (уникальный), `arm`, `n` (раунд), `stage` (tool/main/summary/merge/quiz), `prompt` из usage.prompt_tokens и `cached` из usage.prompt_tokens_details.cached_tokens. Входные тексты не нужны.
+`python3 -m benchmarks.kv /path/to/events.jsonl` — локальный JSON-отчёт. Одна строка на вызов: `uid` (уникальный), `arm`, `n` (раунд), `stage` (tool/main/summary/merge/quiz), `prompt` из usage.prompt_tokens и `cached` из usage.prompt_tokens_details.cached_tokens. Входные тексты не нужны. Если рядом есть `dispatch.jsonl` с uid, arm, n, stage, сверяются отправки: `missing_responses` — сколько ответов не записано. При пропуске рабочей попытки `fresh_per_round` не выдаётся; суммы и доли относятся только к полученным ответам.
 
 * `reuse_pct` = 100 × Σ cached / Σ prompt. Не среднее процентов. `fresh` = Σ (prompt − cached). При пропуске счётчика группа получает null; `known/requests` показывает охват.
 * `work.fresh_per_round` — новые входные токены за раунд с учётом сводок, слияний и повторов. `all` включает также контрольные quiz. Сравнивать только после проверки полноты раундов по манифесту, ошибок и равного качества. Снижение fresh при одинаковой работе важнее роста процента попаданий.

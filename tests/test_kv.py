@@ -14,6 +14,15 @@ class KVTest(unittest.TestCase):
         self.assertIsNone(data['reuse_pct'])
         self.assertIsNone(metrics([])['reuse_pct'])
 
+    def test_missing_dispatch(self):
+        event = dict(uid='a', arm='oldest', n=1, stage='main', prompt=10, cached=4)
+        missing = dict(uid='b', arm='oldest', n=1, stage='merge')
+        result = report([event], [event, missing])['oldest']
+        self.assertEqual(result['work']['missing_responses'], 1)
+        self.assertEqual(result['work']['fresh'], 6)
+        self.assertIsNone(result['work']['fresh_per_round'])
+        self.assertEqual(result['merge']['missing_responses'], 1)
+
     def test_invalid(self):
         for value in (True, -1, 11):
             with self.assertRaises(ValueError):
