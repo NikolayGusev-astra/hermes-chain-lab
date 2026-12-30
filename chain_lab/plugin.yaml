@@ -1,0 +1,6 @@
+name: chain_lab
+label: Chain · Цепочка сводок
+version: 0.1.0
+kind: standalone
+description: "Движок контекста Hermes: добавляет новые сводки к истории и объединяет старые блоки. Не меняет провайдер долговременной памяти. Для активации выберите chain_lab в настройках движка контекста."
+tags: [context, compression]
