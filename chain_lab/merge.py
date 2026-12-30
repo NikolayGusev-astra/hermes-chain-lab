@@ -112,6 +112,43 @@ def _oldest_run(blocks):
     return None
 
 
+def _cache_run(engine, blocks, oldest):
+    # Force oldest on every fourth contested selection, even as the run grows.
+    skips = getattr(engine, '_chain_oldest_skips', 0)
+    engine._chain_oldest_skips = 0
+    if skips >= 3:
+        return oldest
+
+    # Compare removable wire characters before the unknown summary body.
+    # Each parent adds 16 hex digits and a comma (except the first).
+    def savings(start, end, chars, leaves):
+        count = end - start
+        depth = blocks[start].depth + 1
+        if depth >= 10**9 or leaves >= 10**18:
+            return 0
+        header = _frame(depth, '', f' leaves={leaves} parents=')
+        return chars + (count - 1) * len(SEPARATOR) - len(header) - (17 * count - 1)
+
+    group = blocks[slice(*oldest)]
+    baseline = savings(*oldest, sum(len(b.wire) for b in group), sum(b.leaves for b in group))
+    # Only whole runs: splitting off suffixes causes extra near-watermark folds.
+    end = len(blocks) - 1
+    chars = leaves = 0
+    for start in range(end - 1, oldest[0], -1):
+        block = blocks[start]
+        if block.depth != blocks[start + 1].depth:
+            end = start + 1
+            chars = leaves = 0
+        chars += len(block.wire)
+        leaves += block.leaves
+        if end - start >= 2 and blocks[start - 1].depth != block.depth:
+            gain = savings(start, end, chars, leaves)
+            if gain > 0 and 5 * gain >= 4 * baseline:
+                engine._chain_oldest_skips = skips + 1
+                return start, end
+    return oldest
+
+
 def merge_chain(engine, previous, latest):
     started = time.monotonic()
     deadline = started + 180.0
@@ -128,6 +165,8 @@ def merge_chain(engine, previous, latest):
         target = engine.context_length * 33 // 100
         if size <= target:
             return appended
+        if getattr(engine, 'chain_merge_policy', 'oldest') == 'cache_aware':
+            run = _cache_run(engine, blocks, run)
         start, end = run
         depth = blocks[start].depth + 1
         pair = tuple(b.identity() for b in blocks[start:start + 2])
