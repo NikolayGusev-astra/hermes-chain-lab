@@ -4,6 +4,13 @@
 
 [Установка и откат](docs/INSTALL.md) · [Релизы](https://github.com/NikolayGusev-astra/hermes-chain-lab/releases) · [Бенчмарк](benchmarks/README.md) · [Исходная версия](https://github.com/NikolayGusev-astra/hermes-chain-lab/tree/v0.1.0)
 
+## Эксперименты с KV-кешем
+
+Для установки используйте [релиз 0.2.0](https://github.com/NikolayGusev-astra/hermes-chain-lab/releases/tag/v0.2.0). Ветки ниже не входят в релиз. Обе сохраняют порядок истории и развивают идею [Pavel Zloi](https://github.com/EvilFreelancer) из [Coddy #983](https://github.com/coddy-project/coddy-agent/pull/983).
+
+- [Cache-Aware](https://github.com/NikolayGusev-astra/hermes-chain-lab/tree/experiment/cache-aware-2048) старается сохранить более длинный префикс. В испытании на 25 заданиях доля кешированных токенов выросла с 54,84% до 55,53%, но новых токенов пришлось обработать как минимум на 5,14% больше. Рост доли попаданий сам по себе не означает экономии.
+- [Cost-Aware: код, методика и результаты](https://github.com/NikolayGusev-astra/hermes-chain-lab/tree/experiment/cost-aware-2048#readme) учитывает повторный префилл и генерацию сводок. В этой ветке все три стратегии сравниваются с одинаковым адаптивным бюджетом. Итогового решения о переходе нет.
+
 ## Две версии
 
 | | 0.1.0 | 0.2.0 «2048» |
