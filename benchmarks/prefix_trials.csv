@@ -1,0 +1,9 @@
+seed,policy,stage,replica,prompt,cached,output,gateway_ttft_ms,client_first_ms,wall_ms,queue_ms,correct
+30,oldest,warm,1,59496,0,43,56488,57573.37,57574.72,0,True
+30,oldest,post,1,39767,8192,49,38465,39615.06,39635.98,0,True
+30,cache_aware,warm,2,59497,0,59,56437,57855.47,57860.36,0,True
+30,cache_aware,post,2,39772,32768,49,8636,9885.6,9888.03,0,True
+31,cache_aware,warm,3,59500,0,37,55158,56219.0,56232.99,0,True
+31,cache_aware,post,3,39775,32768,57,8483,9847.93,9848.6,0,True
+31,oldest,warm,2,59494,0,55,56393,57818.75,57830.18,0,True
+31,oldest,post,2,39768,8192,49,38292,39524.06,39524.41,0,True

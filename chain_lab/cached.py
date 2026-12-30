@@ -6,6 +6,7 @@ import hashlib
 import json
 from .bridge import native_attempt, prefix_active, prefix_attempt
 from .runtime import RuntimeAdapter
+from .thinking import summary_transport
 from .tool_rows import clean, validate_rows
 from .brief import build_brief
 
@@ -42,6 +43,7 @@ class _PrefixDeliveryError(RuntimeError):
 
 
 class PrefixMixin:
+    chain_compaction_thinking: bool | None = False
     _sent = None
     _lab = None
     prefix_usage = None
@@ -88,7 +90,7 @@ class PrefixMixin:
 
     def _summary_call_llm(self):
         lab = self._lab
-        call = lab.send if lab else super()._summary_call_llm()
+        call = lab.send if lab else summary_transport(super()._summary_call_llm(), self.chain_compaction_thinking)
 
         def measured(**kwargs):
             if not prefix_active(self):

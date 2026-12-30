@@ -10,6 +10,7 @@ CLI/gateway interception, streaming, or concurrent use of the same engine.
 """
 from copy import deepcopy
 
+from .thinking import chat_request
 from .bridge import observe_chat, prefix_active, prefix_request
 
 
@@ -59,7 +60,8 @@ class RuntimeAdapter:
                 payload = prefix_request(engine, client, request)
             # A disconnect does not prove that the server rejected the request.
             delivery_failed = payload is not request
-            response = client.chat.completions.create(**payload)
+            request_kwargs = chat_request(client, payload, engine.chain_compaction_thinking)
+            response = client.chat.completions.create(**request_kwargs)
             delivery_failed = False
             if payload is not request:
                 prefixed_response = response

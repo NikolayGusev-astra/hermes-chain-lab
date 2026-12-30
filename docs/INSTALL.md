@@ -1,6 +1,6 @@
 # Установка и откат Chain Lab
 
-Выберите один архив из Releases: `chain_lab-0.2.0.zip` для новой установки или `chain_lab-0.1.0.zip` для прежнего алгоритма. Оба устанавливаются под именем `chain_lab`. Архив исходников GitHub не подходит. Используйте только доверенный ZIP: Hermes запускает код плагина.
+Скачайте `chain_lab-0.3.0.zip` из Releases. Архив исходников GitHub не подходит. Используйте только доверенный ZIP: Hermes запускает код плагина.
 
 ## Резервная копия и установка
 
@@ -10,7 +10,7 @@
 
 ```bash
 set -eu
-archive=chain_lab-0.2.0.zip
+archive=chain_lab-0.3.0.zip
 root=${HERMES_HOME:?}
 target="$root/plugins/chain_lab"
 test -d "$root"
@@ -29,6 +29,14 @@ hermes config set context.engine chain_lab
 hermes config get context.engine
 hermes plugins list
 ```
+
+## Слияние сводок в 0.3.0
+
+Параметры ниже — атрибуты экземпляра движка в Python, не ключи `config.yaml`. Если создаёте движок в коде, задайте их до первого сжатия.
+
+- Основная политика — `cost_aware`. Чтобы выбирать самую старую подходящую группу, задайте `engine.chain_merge_policy='oldest'`. Чтобы сохранить больше неизменного префикса для кеша, задайте `engine.chain_merge_policy='cache_aware'`.
+- По умолчанию на все попытки одного слияния отводится 180 секунд. `engine.chain_merge_timeout=None` отключает общий лимит.
+- По умолчанию `engine.chain_compaction_thinking=False` отключает размышления при сжатии только для совместимой модели DeepSeek (`deepseek-*`), если вы явно задали `CHAIN_LAB_THINKING_BASE_URL` в окружении процесса Hermes либо указали URL в `$HERMES_HOME/chain_lab_thinking_url`, и адрес клиента совпадает с настройкой. Переменная имеет приоритет; пустое значение отключает переопределение. Не включайте секреты в URL. `None` наследует настройку провайдера, `True` включает размышления при тех же условиях. В остальных случаях плагин не меняет запрос.
 
 ## Как проверить выбор движка
 

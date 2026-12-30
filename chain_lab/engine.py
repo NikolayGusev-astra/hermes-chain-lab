@@ -14,6 +14,8 @@ _adopting = ContextVar('chain_lab_adopting', default=None)
 
 
 class ChainLab(PrefixMixin, ContextCompressor):
+    chain_merge_policy = "cost_aware"
+
     @property
     def name(self):
         return 'chain_lab'
