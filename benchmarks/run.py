@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 WINDOW = 16384
 FACT = re.compile(r'\bF[0-9]{3}=[a-f0-9]{4}\b')
+STALE = tuple(f'F{i}=0000' for i in range(101, 106))
 STRATEGIES = ('sequential', 'v0.1.0', '2048')
 
 
@@ -32,13 +33,17 @@ def corpus():
             'and approved for the next deployment. Keep the exact identifier and assigned value together '
             'for rollback. No other changes were made to this route during the review.'
             for fact in facts[i:i+5]))
+    summaries[1] += '\nInitial assignments: ' + ' '.join(STALE)
+    summaries[20] = 'These decisions supersede the initial assignments.\n' + summaries[20]
     return summaries, facts
 
 
 def score(text, facts):
     observed = set(FACT.findall(text))
     missing = [fact for fact in facts if fact not in observed]
-    return dict(retained=len(facts)-len(missing), missing=missing, unexpected=sorted(observed.difference(facts)))
+    return dict(retained=len(facts)-len(missing), missing=missing,
+                stale=sorted(observed.intersection(STALE)),
+                unexpected=sorted(observed.difference(facts, STALE)))
 
 
 def timings(samples):
@@ -156,16 +161,15 @@ def benchmark(strategy, package, complete, summaries, facts):
                 merges += 1
             blocks = count
         else:
-            # Fresh depth-zero leaves; each accepted binary merge removes one block.
-            parts = merge.parse_chain(text)
-            merges += blocks + 1 - len(parts)
+            parts = merge.parse_lineage(text)
+            # At most one group is replaced per append, regardless of its size.
+            if len(parts) < blocks + 1:
+                merges += 1
             blocks = len(parts)
-            leaves = len(depths)
-            if any(not 0 <= d < leaves.bit_length() for d, _ in parts):
-                raise RuntimeError('Unexpected tree depth')
-            depths = [d for d, _ in parts for _ in range(1 << d)]
-            if len(depths) != leaves:
+            if (sum(n for _, _, _, n in parts) != len(depths)
+                    or any(n < 1 or not 0 <= d < n.bit_length() for d, _, _, n in parts)):
                 raise RuntimeError('Invalid tree covering source summaries')
+            depths = [d for d, _, _, n in parts for _ in range(n)]
     if not calls or merges > len(calls):
         raise RuntimeError('Benchmark did not observe the expected merge calls')
     return dict(strategy=strategy, calls=len(calls), merges=merges, blocks=blocks,
@@ -193,8 +197,8 @@ def main(argv=None):
     if not args.live and (args.base_url or args.model):
         parser.error('Network options require --live')
     strategies = dict.fromkeys(args.strategy or STRATEGIES)
-    if '2048' in strategies and not hasattr(chain_lab.merge, 'parse_chain'):
-        parser.error('2048 requires the current tree with parse_chain')
+    if '2048' in strategies and not hasattr(chain_lab.merge, 'parse_lineage'):
+        parser.error('2048 requires the current tree with parse_lineage')
     summaries, facts = corpus()
     with ExitStack() as stack:
         packages = dict.fromkeys(strategies, chain_lab)

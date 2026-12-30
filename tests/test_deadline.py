@@ -39,7 +39,7 @@ class DeadlineTests(unittest.TestCase):
         try:
             with bridge.prefix_attempt(respond, self.engine), patch.object(ChainLab, '_call_summary_llm', respond):
                 self.assertEqual(self.call(), 'merged')
-                self.assertEqual(bridge._hook.get(), (self.engine, respond))
+                self.assertEqual(tuple(bridge._hook.get()), (self.engine, respond))
                 self.assertEqual(session.get(), 'current')
                 self.assertEqual(self.engine.prefix_status, 'prefix-requested')
         finally:
