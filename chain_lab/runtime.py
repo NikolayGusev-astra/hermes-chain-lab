@@ -8,7 +8,9 @@ Trusted dispatch(create, **summary_kwargs) owns routing and data-use checks.
 It must call create(resolved_client, **final_chat_kwargs) inline. No automatic
 CLI/gateway interception, streaming, or concurrent use of the same engine.
 """
-from .bridge import observe_chat, prefix_request
+from copy import deepcopy
+
+from .bridge import observe_chat, prefix_active, prefix_request
 
 
 class RuntimeAdapter:
@@ -24,11 +26,13 @@ class RuntimeAdapter:
     def main(self, client, **request):
         self._check()
         observe_chat(self, client, request)
-        try:
-            return client.chat.completions.create(**request)
-        except BaseException:
-            self.context_compressor._sent = None
-            raise
+        engine = self.context_compressor
+        snapshot, engine._sent = engine._sent, None
+        response = client.chat.completions.create(**request)
+        self._check()
+        if response is not None:
+            engine._sent = snapshot
+        return response
 
     def send(self, **kwargs):
         self._check()
@@ -37,17 +41,40 @@ class RuntimeAdapter:
         if kwargs.get('main_runtime'):
             kwargs['main_runtime'] = {k: v for k, v in kwargs['main_runtime'].items() if k != 'api_key'}
         active = True
+        engine = self.context_compressor
+        original = deepcopy(kwargs.get('messages')) if prefix_active(engine) else None
+        prefixed_response = None
+        delivery_failed = False
 
         def create(client, **request):
+            nonlocal prefixed_response, delivery_failed
             self._check()
             if not active:
                 raise RuntimeError('expired chain_lab dispatch')
-            payload = prefix_request(self.context_compressor, client, request)
-            return client.chat.completions.create(**payload)
+            if delivery_failed:
+                raise RuntimeError('prefix delivery uncertain; refusing replay')
+            prefixed_response = None
+            payload = request
+            if original is not None and request.get('messages') == original:
+                payload = prefix_request(engine, client, request)
+            # A disconnect does not prove that the server rejected the request.
+            delivery_failed = payload is not request
+            response = client.chat.completions.create(**payload)
+            delivery_failed = False
+            if payload is not request:
+                prefixed_response = response
+            return response
 
         try:
             response = self._dispatch(create, **kwargs)
             self._check()
+            if delivery_failed:
+                raise RuntimeError('prefix delivery uncertain')
+            # Never attribute an alternate route's usage to an earlier try.
+            if original is not None and response is not prefixed_response:
+                engine.prefix_status = 'standard'
+                engine.prefix_usage = None
             return response
         finally:
             active = False
+            original = prefixed_response = None

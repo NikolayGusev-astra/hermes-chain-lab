@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import secrets
+from urllib.parse import urlsplit
 
 _KEY = secrets.token_bytes(32)
 _hook = ContextVar('chain_lab_request', default=None)
@@ -17,16 +18,29 @@ except ModuleNotFoundError as exc:
 _FIELDS = ('messages', 'tools', 'tool_choice', 'prompt_cache_key', 'model')
 
 
+# Only known Chat controls may be ignored when comparing the prompt route.
+_CHAT = set(_FIELDS) | {'extra_headers', 'extra_query', 'extra_body', 'stream', 'timeout',
+                        'temperature', 'top_p', 'max_tokens', 'max_completion_tokens',
+                        'frequency_penalty', 'presence_penalty', 'seed', 'stop', 'service_tier'}
+
+
 def _scope(client, request):
     url = str(client.base_url)
-    if not url.startswith('https://') or not getattr(client, 'api_key', None):
+    parts = urlsplit(url)
+    if (parts.scheme != 'https' or not parts.hostname or parts.username is not None
+            or parts.query or parts.fragment or not getattr(client, 'api_key', None)):
         return None
-    if not request.get('model') or request.get('extra_query') or request.get('extra_body'):
+    if set(request) - _CHAT or request.get('stream', False) is not False:
+        return None
+    if type(request.get('model')) is not str or not request['model'].strip():
+        return None
+    if request.get('extra_query') or request.get('extra_body'):
         return None
     defaults = {k: v for k, v in client.default_headers.items() if type(v).__name__ != 'Omit'}
-    identity = [url, client.api_key, getattr(client, 'organization', None), getattr(client, 'project', None),
-                request.get('model'), request.get('extra_headers') or {}, defaults]
-    return hmac.digest(_KEY, json.dumps(identity, sort_keys=True).encode(), hashlib.sha256)
+    identity = [id(type(client)), url, client.api_key, getattr(client, 'organization', None), getattr(client, 'project', None),
+                request['model'], request.get('extra_headers') or {}, defaults,
+                getattr(client, 'default_query', {}), request.get('service_tier')]
+    return hmac.digest(_KEY, json.dumps(identity, sort_keys=True, allow_nan=False).encode(), hashlib.sha256)
 
 
 def observe_chat(agent, client, request):
@@ -46,15 +60,28 @@ def observe_chat(agent, client, request):
 
 @contextmanager
 def prefix_attempt(callback, owner=None):
-    token = _hook.set((owner, callback))
+    # Context copies outlive reset(token); invalidate the captured callback too.
+    binding = [owner, callback]
+
+    def guarded(scope, fields):
+        hook = binding[1]
+        return hook(scope, fields) if hook is not None else None
+
+    token = _hook.set(binding)
     try:
         if native_attempt:
-            with native_attempt(callback if not getattr(owner, '_lab', None) else None):
+            with native_attempt(guarded if callback and not getattr(owner, '_lab', None) else None):
                 yield
         else:
             yield
     finally:
+        binding[:] = (None, None)
         _hook.reset(token)
+
+
+def prefix_active(owner):
+    engine, hook = _hook.get() or (None, None)
+    return engine is owner and hook is not None
 
 
 def prefix_request(owner, client, kwargs):
