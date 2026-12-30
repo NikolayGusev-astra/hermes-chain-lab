@@ -179,7 +179,8 @@ def _cost_run(engine, blocks, oldest, size, target):
 
 def merge_chain(engine, previous, latest):
     started = time.monotonic()
-    deadline = started + 180.0
+    timeout = getattr(engine, 'chain_merge_timeout', 180.0)
+    deadline = float('inf') if timeout is None else started + timeout
     blocks = _blocks(previous)
     blocks.append(_Block(0, latest, _frame(0, latest)))
     appended = SEPARATOR.join(b.wire for b in blocks)
